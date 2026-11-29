@@ -13,3 +13,7 @@ To update, install the newer `Graphite.apk` over the old one; your history, list
 ## How it is built
 
 Every push to `main` runs the GitHub Actions workflow in `.github/workflows/build.yml`, which builds the APK and publishes it as a new release. The calculator itself is `app/src/main/assets/index.html`, shown in a full-screen WebView with no internet access.
+
+## Credits
+
+The math italic font used for *x* is KaTeX_Math-Italic from [KaTeX](https://github.com/KaTeX/KaTeX), MIT licence, © Khan Academy and other contributors.
