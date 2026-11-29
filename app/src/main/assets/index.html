@@ -165,7 +165,7 @@ body{background:var(--body);color:var(--bodyink,#fff);font:15px/1.4 var(--sans);
 button{font:inherit;color:inherit;cursor:pointer;padding:0;touch-action:manipulation}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #calc{max-width:480px;height:100dvh;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
-#disp{flex:1 1 auto;min-height:140px;display:flex;flex-direction:column;background:var(--screen);color:var(--ink);border-radius:18px;overflow:hidden;box-shadow:0 14px 30px -18px rgba(0,0,0,.6)}
+#disp{flex:1 1 auto;min-height:140px;display:flex;flex-direction:column;background:var(--screen);color:var(--ink);border-radius:18px;overflow:hidden}
 #status{display:flex;gap:4px;align-items:center;padding:6px 8px 6px 10px;background:var(--screen2);border-bottom:1px solid var(--line);font:600 11px var(--mono);white-space:nowrap;overflow:hidden}
 .chip{padding:2px 5px;border-radius:5px;background:var(--screen);border:1px solid var(--line)}
 .chip.sh{background:var(--accent);color:#fff;border-color:transparent}.chip.al{background:var(--ink);color:var(--screen);border-color:transparent}
@@ -227,8 +227,9 @@ body.shift .k.shift{box-shadow:0 0 0 3px color-mix(in srgb,var(--bodyink,#fff) 7
 .welcome{padding:10px 2px;font:14px/1.45 var(--sans);color:var(--mute)}
 .welcome b{color:var(--ink)}
 .entry{padding:7px 12px 8px;border-top:1px solid var(--line);font-size:18px;min-height:40px;overflow-wrap:anywhere;line-height:1.35}
-.cur{display:inline-block;width:0;height:1.1em;border-left:2px solid var(--accent);vertical-align:-0.15em;margin-right:-2px;animation:bl 1s steps(1) infinite}
-body.shift .cur{border-left-color:#ff9a84;border-left-width:4px}body.alpha .cur{border-left-color:var(--ink);border-left-width:4px}
+.cur{display:inline-block;position:relative;width:0;height:1.1em;vertical-align:-0.15em;animation:bl 1s steps(1) infinite}
+.cur::before{content:'';position:absolute;top:0;bottom:0;left:-1px;width:2px;background:var(--accent)}
+body.shift .cur::before{background:#ff9a84;width:4px;left:-2px}body.alpha .cur::before{background:var(--ink);width:4px;left:-2px}
 @keyframes bl{50%{opacity:0}}
 .mtabs{display:flex;gap:0;padding:4px 6px 0;border-bottom:1px solid var(--line);overflow:hidden;flex:none}
 .mtabs span{padding:4px 7px 5px;font:700 12px var(--sans);color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap}
@@ -274,6 +275,7 @@ body.shift .cur{border-left-color:#ff9a84;border-left-width:4px}body.alpha .cur{
 /* pretty print */
 .pf{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
 .pf>span{padding:0 2px;line-height:1.15}
+.po>span,.pf>span,.pr .rb,sup,sub{white-space:nowrap;overflow-wrap:normal}
 .pf>span+span{border-top:1.5px solid currentColor}
 .ho .pf>span{line-height:1.1}
 sup{font-size:.68em;vertical-align:.62em;line-height:0}
