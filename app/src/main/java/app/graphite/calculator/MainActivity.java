@@ -1,9 +1,12 @@
 package app.graphite.calculator;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -45,6 +48,16 @@ public class MainActivity extends Activity {
 
     /** Lets the page match the phone's status and navigation bars to the chosen body colour. */
     public class Bridge {
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, 90));
+                else v.vibrate(ms);
+            } catch (Exception e) { }
+        }
+
         @JavascriptInterface
         public void setBars(final String color, final boolean lightBody) {
             runOnUiThread(() -> {

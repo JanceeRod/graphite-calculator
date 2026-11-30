@@ -193,7 +193,7 @@ body.shift .k:not(.shift):not(.alpha) .m,body.alpha .k:not(.shift):not(.alpha) .
 body.shift .k.shift{box-shadow:0 0 0 3px color-mix(in srgb,var(--bodyink,#fff) 70%,transparent)}body.alpha .k.alpha{background:var(--bodyink,#fff);color:var(--body)}
 .k.arrow{background:var(--key);color:var(--keyink);font-size:13px}
 .k.num{background:var(--key);color:var(--keyink);font:600 20px var(--mono);height:var(--nh)}
-.k.op{height:var(--nh);font-size:18px}
+.k.op{height:var(--nh);font-size:18px}.k.op.fd{font-size:13px;font-weight:700;letter-spacing:-.02em}
 .k.ent{background:var(--enterkey,var(--accent));color:var(--enterink,#fff);height:var(--nh);font-size:13px;font-weight:700}
 .k .ic{display:block;margin:0 auto}
 .xv{font:600 13px var(--sans);letter-spacing:.02em}.xv .mx{font-size:1.3em}
@@ -1124,6 +1124,7 @@ const C = {};
   def('nDeriv', 'CALC', 'nDeriv(expression,variable,value[,H])', 'Numerical derivative at a point', null, { lazy: true, alias: ['nderiv'] });
   def('fnInt', 'CALC', 'fnInt(expression,variable,lower,upper)', 'Numerical definite integral', null, { lazy: true, alias: ['fnint'] });
   def('Σ', 'CALC', 'Σ(expression,variable,start,end)', 'Summation', null, { lazy: true, alias: ['summation'] });
+  def('Π', 'CALC', 'Π(expression,variable,start,end)', 'Product notation: multiplies the terms', null, { lazy: true, alias: ['product'] });
   def('fMin', 'CALC', 'fMin(expression,variable,lower,upper)', 'x where the minimum occurs', null, { lazy: true, alias: ['fmin'] });
   def('fMax', 'CALC', 'fMax(expression,variable,lower,upper)', 'x where the maximum occurs', null, { lazy: true, alias: ['fmax'] });
   def('solve', 'CALC', 'solve(expression,variable,guess[,{lower,upper}])', 'Solve expression = 0 for a variable', null, { lazy: true });
@@ -1445,6 +1446,7 @@ const C = {};
     switch (name) {
       case 'nDeriv': { if (a.length < 3) err('ARGUMENT'); const v = vname(a[1]); const at = ev(a[2]); const h = a[3] ? num(a[3]) : 0.001; if (h === 0) err('DOMAIN'); return bcast((x) => N.nDeriv(fx(a[0], v), x, h))(at); }
       case 'fnInt': { if (a.length < 4) err('ARGUMENT'); const v = vname(a[1]); return N.integrate(fx(a[0], v), num(a[2]), num(a[3])); }
+      case 'Π': { if (a.length < 4) err('ARGUMENT'); const v = vname(a[1]); const s = num(a[2]), e = num(a[3]); if (e - s > 1e6) err('DOMAIN'); let t = 1; for (let k = s; k <= e + 1e-9; k++) t *= C.withVar(v, k, () => numArg(ev(a[0]))); return t; }
       case 'Σ': { if (a.length < 4) err('ARGUMENT'); const v = vname(a[1]); const s = num(a[2]), e = num(a[3]); if (e - s > 1e6) err('DOMAIN'); let t = 0; for (let k = s; k <= e + 1e-9; k++) t += C.withVar(v, k, () => numArg(ev(a[0]))); return t; }
       case 'fMin': case 'fMax': { if (a.length < 4) err('ARGUMENT'); const v = vname(a[1]); const f = fx(a[0], v); const g = name === 'fMin' ? f : (x) => -f(x); return N.fMin(g, num(a[2]), num(a[3])); }
       case 'solve': { if (a.length < 3) err('ARGUMENT'); const v = vname(a[1]); let lo = -1e99, hi = 1e99; if (a[3]) { const b = ev(a[3]); if (!isList(b) || b.length !== 2) err('ARGUMENT'); [lo, hi] = b; } const r = N.solve(fx(a[0], v), num(a[2]), lo, hi); C.S.vars[v] = r; return r; }
@@ -1740,6 +1742,7 @@ const TPL = {
   abs: { n: 1, enter: 0, ser: (s) => `abs(${s[0]})` },
   logb: { n: 2, enter: 0, ser: (s) => `logBASE(${s[1]},${s[0]})` },
   sum: { n: 4, enter: 1, up: { 0: 2, 1: 2, 3: 2 }, down: { 2: 1 }, ser: (s) => `Σ(${s[3]},${s[0]},${s[1]},${s[2]})` },
+  prodn: { n: 4, enter: 1, up: { 0: 2, 1: 2, 3: 2 }, down: { 2: 1 }, ser: (s) => `Π(${s[3]},${s[0]},${s[1]},${s[2]})` },
   int: { n: 4, enter: 0, up: { 0: 1, 2: 1 }, down: { 1: 0 }, ser: (s) => `fnInt(${s[2]},${s[3]},${s[0]},${s[1]})` },
   deriv: { n: 3, enter: 1, ser: (s) => `nDeriv(${s[1]},${s[0]},${s[2]})` },
   mixed: { n: 3, enter: 0, up: { 2: 1 }, down: { 1: 2 }, ser: (s) => `mixedNum(${s[0]},${s[1]},${s[2]})` },
@@ -1759,7 +1762,7 @@ function prevOperand(row, j) {
   return j;
 }
 const stripOuter = (nodes) => (nodes.length >= 2 && !nodes[0].t && nodes[0].s === '(' && prevOperand(nodes, nodes.length) === 0 ? nodes.slice(1, -1) : nodes);
-const HEADS = { '√(': ['sqrt', (a) => [a[0]]], '³√(': ['nroot', (a) => [['3'], a[0]]], 'abs(': ['abs', (a) => [a[0]]], 'logBASE(': ['logb', (a) => [a[1], a[0]]], 'Σ(': ['sum', (a) => [a[1], a[2], a[3], a[0]]], 'fnInt(': ['int', (a) => [a[2], a[3], a[0], a[1]]], 'nDeriv(': ['deriv', (a) => [a[1], a[0], a[2]]], 'mixedNum(': ['mixed', (a) => [a[0], a[1], a[2]]] };
+const HEADS = { '√(': ['sqrt', (a) => [a[0]]], '³√(': ['nroot', (a) => [['3'], a[0]]], 'abs(': ['abs', (a) => [a[0]]], 'logBASE(': ['logb', (a) => [a[1], a[0]]], 'Σ(': ['sum', (a) => [a[1], a[2], a[3], a[0]]], 'Π(': ['prodn', (a) => [a[1], a[2], a[3], a[0]]], 'fnInt(': ['int', (a) => [a[2], a[3], a[0], a[1]]], 'nDeriv(': ['deriv', (a) => [a[1], a[0], a[2]]], 'mixedNum(': ['mixed', (a) => [a[0], a[1], a[2]]] };
 const opensTok = (x) => x.endsWith('(') && x !== ')';
 function lexEd(t) { const out = []; let i = 0; while (i < t.length) { let m = null; for (const k of C.TOKENS) if (t.startsWith(k, i)) { m = k; break; } if (m) { out.push(m); i += m.length; } else { out.push(t[i]); i++; } } return out; }
 function closeAt(tk, start) { let d = 0; for (let j = start; j < tk.length; j++) { const x = tk[j]; if (opensTok(x)) d++; else if (x === ')') { d--; if (d === 0) return j; } } return -1; }
@@ -1820,6 +1823,7 @@ function tplHTML(n, cur) {
     case 'abs': return `<span class="pa">${S[0]}</span>`;
     case 'logb': return `log<sub>${S[0]}</sub>(${S[1]})`;
     case 'sum': return bigOp(S[2], 'Σ', S[0] + '=' + S[1]) + '(' + S[3] + ')';
+    case 'prodn': return bigOp(S[2], 'Π', S[0] + '=' + S[1]) + '(' + S[3] + ')';
     case 'int': return bigOp(S[1], '∫', S[0]) + S[2] + 'd' + S[3];
     case 'deriv': return `<span class="pf"><span>${MD}</span><span>${MD}${S[0]}</span></span>(${S[1]})|<sub>${rowHTML(n.c[0], null)}=${S[2]}</sub>`;
     case 'ncr': case 'npr': return combHTML(S[0], n.t === 'ncr' ? 'C' : 'P', S[1]);
@@ -1831,7 +1835,7 @@ const ORDER = (n) => n.c.map((_, k) => k);
 const EXITOPS = new Set(['+', '-', '*', '/', ')', ',', '=', '<', '>', '≤', '≥', '≠', '→', ' nCr ', ' nPr ', ' and ', ' or ', ' xor ', ':']);
 const INS_TPL = {
   '√(': (f) => f.tpl('sqrt'), '³√(': (f) => f.tpl('nroot', { 0: '3' }, 1), 'ˣ√': (f) => f.tpl('nroot'), 'abs(': (f) => f.tpl('abs'),
-  'logBASE(': (f) => f.tpl('logb'), 'Σ(': (f) => f.tpl('sum', { 0: 'X' }), 'fnInt(': (f) => f.tpl('int', { 3: 'X' }), 'nDeriv(': (f) => f.tpl('deriv', { 0: 'X' }),
+  'logBASE(': (f) => f.tpl('logb'), 'Σ(': (f) => f.tpl('sum', { 0: 'X' }), 'Π(': (f) => f.tpl('prodn', { 0: 'X' }), 'fnInt(': (f) => f.tpl('int', { 3: 'X' }), 'nDeriv(': (f) => f.tpl('deriv', { 0: 'X' }),
   ' nCr ': (f) => f.combFromPrev('ncr'), ' nPr ': (f) => f.combFromPrev('npr'),
   'mixedNum(': (f) => f.tpl('mixed'), '^': (f) => f.tpl('pow'), '10^(': (f) => { f.tok('10'); f.tpl('pow'); }, 'e^(': (f) => { f.tok('e'); f.tpl('pow'); },
 };
@@ -1843,6 +1847,7 @@ class Field {
   get t() { return serRow(this.root); }
   get empty() { return this.root.length === 0; }
   tok(s) { const r = this.row(); r.splice(this.i, 0, { s }); this.i++; }
+  paste(t) { const nodes = rowFrom(lexEd(t)); this.row().splice(this.i, 0, ...nodes); this.i += nodes.length; }
   tpl(type, pre = {}, enterSlot) {
     const d = TPL[type]; const node = { t: type, c: Array.from({ length: d.n }, (_, k) => (pre[k] ? rowFrom(lexEd(pre[k])) : [])), pre };
     const r = this.row(); r.splice(this.i, 0, node); this.i++;
@@ -1910,11 +1915,16 @@ class Field {
   key(a) {
     if (a.startsWith('ins:')) { this.ins(a.slice(4)); return true; }
     if (a.startsWith('ins-raw:')) { this.ins(a.slice(8)); return true; }
+    if (a.startsWith('paste:')) { this.paste(a.slice(6)); return true; }
     if (a === 'kbd-div') { this.fracFromPrev(); return true; }
     if (a === 'kbd-pow') { this.exitAuto(); this.tpl('pow'); this.st[this.st.length - 1].node.auto = true; return true; }
     if (a === 'brace') { this.tok('{'); this.tok('}'); this.i--; return true; }
     if (a === 'frac') { this.tpl('frac'); return true; }
-    if (a === 'mixed') { this.tpl('mixed'); return true; }
+    if (a === 'mixed') { // digits just typed become the whole-number part
+      const r = this.row(); let j = this.i; while (j > 0 && !r[j - 1].t && /^[0-9]$/.test(r[j - 1].s)) j--;
+      if (j === this.i) { this.tpl('mixed'); return true; }
+      const whole = r.splice(j, this.i - j); this.i = j; this.tpl('mixed'); this.st[this.st.length - 1].node.c[0] = whole; this.st[this.st.length - 1].si = 1; return true;
+    }
     if (a === 'del') { this.del(); return true; }
     if (a === 'nav:left') { this.left(); return true; }
     if (a === 'nav:right') { this.right(); return true; }
@@ -1943,6 +1953,7 @@ const U = {
   sys: { n: 2, m: 2, rows: [[1, 1, 3], [1, -1, 1]] },
   theme: {},
 };
+const U_DEFAULT = JSON.stringify(U);
 const STORE_KEY = 'graphite.phone.v1';
 let saveT;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
@@ -1957,7 +1968,7 @@ function load() {
 }
 
 const insText = (a) => a.replace(/^ins(-raw)?:/, '');
-const isIns = (a) => a.startsWith('ins:') || a.startsWith('ins-raw:') || a === 'brace' || a === 'frac' || a === 'mixed' || a === 'kbd-div' || a === 'kbd-pow';
+const isIns = (a) => a.startsWith('ins:') || a.startsWith('paste:') || a.startsWith('ins-raw:') || a === 'brace' || a === 'frac' || a === 'mixed' || a === 'kbd-div' || a === 'kbd-pow';
 
 /* ---------- pretty printing (math written the way it looks on paper) ---------- */
 function prec(n) {
@@ -2006,6 +2017,7 @@ function pp(n) {
         case 'mixedNum': return x(0) + `<span class="pf"><span>${x(1)}</span><span>${x(2)}</span></span>`;
         case 'fnInt': if (A.length >= 4) return bigOp(x(3), '∫', x(2)) + x(0) + '&thinsp;' + MD + x(1); break;
         case 'Σ': if (A.length >= 4) return bigOp(x(3), 'Σ', x(1) + '=' + x(2)) + par(x(0)); break;
+        case 'Π': if (A.length >= 4) return bigOp(x(3), 'Π', x(1) + '=' + x(2)) + par(x(0)); break;
         case 'nDeriv': if (A.length >= 3) return `<span class="pf"><span>${MD}</span><span>${MD}${x(1)}</span></span>` + par(x(0)) + `|<sub>${x(1)}=${x(2)}</sub>`; break;
       }
       return (DISPN[n.name] ? M(DISPN[n.name]) : esc(n.name)) + par(A.join(','));
@@ -2082,7 +2094,11 @@ class Home {
     let src = this.f.t.trim();
     if (!src) { const last = U.hist[U.hist.length - 1]; if (!last) return; src = last.in; }
     const h = { in: src };
-    try { let { value, conv } = C.run(src); if (!conv && C.S.settings.answers === 'AUTO' && /mixedNum\(/.test(src) && (typeof value === 'number' || Array.isArray(value))) conv = 'mixed'; if (!conv && C.S.settings.answers === 'AUTO' && /\//.test(src) && !/\./.test(src) && (typeof value === 'number' || Array.isArray(value))) conv = 'frac'; h.v = value instanceof C.Mat ? { mat: value.rows } : value; h.conv = conv; h.ins = value && value.report ? '' : C.toInput(value); this.f.clear(); }
+    try { let { value, conv } = C.run(src); if (!conv && C.S.settings.answers === 'AUTO' && /mixedNum\(/.test(src) && (typeof value === 'number' || Array.isArray(value))) conv = 'mixed'; if (!conv && C.S.settings.answers === 'AUTO' && /\//.test(src) && !/\./.test(src) && (typeof value === 'number' || Array.isArray(value))) conv = 'frac'; if (conv === 'fd' && (typeof value === 'number' || Array.isArray(value))) { // F◄►D flips whatever the number was last shown as
+        const prev = U.hist.filter((x) => !x.err).pop(), base = src.replace(/►F◄►D$/, '');
+        const wasFrac = /\bAns\b/.test(base) && prev ? /class="pf"/.test(valHTML(prev.v, prev.conv)) : C.S.settings.answers === 'AUTO' && /\//.test(base) && !/\./.test(base);
+        conv = wasFrac ? 'dec' : 'frac'; }
+      h.v = value instanceof C.Mat ? { mat: value.rows } : value; h.conv = conv; h.ins = value && value.report ? '' : C.toInput(value); this.f.clear(); }
     catch (e) { const t = errText(e); h.err = t.kind; h.msg = t.msg; if (!(e instanceof N.CalcError)) console.error(e); this.f.clear(); }
     U.hist.push(h); if (U.hist.length > 200) U.hist.shift(); this.ep = -1;
     if (!h.err && C.drew) { const d = C.DRAW[C.DRAW.length - 1]; if (d && d.k === 'dist') fitDist(d); go(new GraphScreen()); }
@@ -2138,7 +2154,7 @@ const SYM = {
   '³': ['x^3', 'Cube'], '³√(': ['@r{3}{x}', 'Cube root'], 'ˣ√': ['@r{x}{y}', 'x-th root'],
   'fMin(': ['argmin_{a≤x≤b}@,f(x)', 'x at the minimum'], 'fMax(': ['argmax_{a≤x≤b}@,f(x)', 'x at the maximum'],
   'nDeriv(': ['@f{d}{d~x}f(x)|_{x=a}', 'Derivative at a point'], 'fnInt(': ['∫_a^b f(x)@,d~x', 'Definite integral'],
-  'Σ(': ['Σ_{n=a}^{b} f(n)', 'Summation'], 'logBASE(': ['log_b(x)', 'Logarithm, base b'],
+  'Σ(': ['Σ_{n=a}^{b} f(n)', 'Summation'], 'Π(': ['Π_{n=a}^{b} f(n)', 'Product notation'], 'logBASE(': ['log_b(x)', 'Logarithm, base b'],
   // NUM
   'abs(': ['|x|', 'Absolute value'], 'round(': ['round(x, n)', 'Round to n places'], 'iPart(': ['trunc(x)', 'Integer part'],
   'fPart(': ['x − trunc(x)', 'Fractional part'], 'int(': ['⌊x⌋', 'Floor (greatest integer)'],
@@ -2235,7 +2251,7 @@ const insItems = (arr) => arr.map((s) => { const y = SYM[s]; return { l: s.trim(
 const fnMode = () => U.graph.mode === 'FUNC';
 const MENUS = {
   MATH: () => ({ title: 'MATH', tabs: [
-    ['MATH', insItems(['►Frac', '►Dec', '³', '³√(', 'ˣ√', 'fMin(', 'fMax(', 'nDeriv(', 'fnInt(', 'Σ(', 'logBASE('])],
+    ['MATH', insItems(['►Frac', '►Dec', '³', '³√(', 'ˣ√', 'fMin(', 'fMax(', 'nDeriv(', 'fnInt(', 'Σ(', 'Π(', 'logBASE('])],
     ['NUM', insItems(['abs(', 'round(', 'iPart(', 'fPart(', 'int(', 'min(', 'max(', 'lcm(', 'gcd(', 'remainder(', '►n/d◄►Un/d', '►F◄►D'])],
     ['PRB', insItems(['rand', ' nPr ', ' nCr ', '!', 'randInt(', 'randNorm(', 'randBin(', 'randIntNoRep('])],
     ['CMPLX', [...insItems(['conj(', 'real(', 'imag(', 'angle(', 'abs(', '►Rect', '►Polar']), { l: 'i', a: 'ins:i', d: 'The imaginary unit', h: M('i'), s: 'Imaginary unit' }]],
@@ -2255,11 +2271,32 @@ const MENUS = {
   VARS: () => ({ title: 'VARS', tabs: [['WINDOW', insItems(C.WINV)], ['STATS', insItems([...C.STATV, 'RegEQ('])], ['Y-VARS', insItems(C.YN)], ['SEQ', [...insItems(['u(', 'v(', 'w(']), { l: 'n', a: 'ins:n', d: 'Sequence variable', h: M('n'), s: 'Sequence variable' }]]] }),
   FIN: () => ({ title: 'FINANCE', tabs: [['CALC', [{ l: 'TVM solver…', a: 'tvm', d: 'Loans, savings and annuities' }, ...insItems(['tvm_Pmt', 'tvm_I%', 'tvm_PV', 'tvm_N', 'tvm_FV', 'npv(', 'irr(', 'bal(', 'ΣPrn(', 'ΣInt(', '►Nom(', '►Eff('])]]] }),
   TRIG: () => ({ title: 'TRIG', tabs: [['ANGLE', insItems(['°', 'ʳ', '►DMS', 'R►Pr(', 'R►Pθ(', 'P►Rx(', 'P►Ry('])], ['HYP', insItems(['sinh(', 'cosh(', 'tanh(', 'sinh⁻¹(', 'cosh⁻¹(', 'tanh⁻¹('])]] }),
+  MEMORY: () => ({ title: 'MEMORY', tabs: [['MEMORY', [
+    ['Clear all lists', 'L1–L6 become empty', () => LN.forEach((l) => (C.S.lists[l] = []))],
+    ['Clear all matrices', '[A]–[J] become empty', () => { C.S.mats = {}; }],
+    ['Clear letter variables', 'A–Z and θ go back to 0', () => C.LETTERS.forEach((l) => (C.S.vars[l] = 0))],
+    ['Clear history', 'Empties the home screen', () => { U.hist = []; }],
+    ['Reset everything', 'All of the above, plus Y=, window, modes and stats. Your colours stay.', () => { const th = U.theme, hk = U.hideKeys; C.reset(); Object.assign(U, JSON.parse(U_DEFAULT), { theme: th, hideKeys: hk }); }],
+  ].map(([l, d, fn]) => ({ l: l + '…', d, a: () => ask(l + '?', d, () => { fn(); if (l !== 'Clear history') U.hist.push({ in: l, v: 'Done', ins: '' }); go(); }) }))]] }),
+  CONFIRM: () => ({ title: 'Are you sure?', tabs: [[CONF.q, [{ l: 'No', a: () => {}, d: CONF.d }, { l: 'Yes', a: CONF.fn, d: CONF.d }]]] }),
+  RCL: () => {
+    const v = (x) => C.toInput(x);
+    const mi = (h, s, text) => ({ l: '', h, s, a: text ? 'paste:' + text : () => {}, d: text ? 'Pastes: ' + text : 'Nothing stored' });
+    return { title: 'RECALL', tabs: [
+      ['LETTERS', C.LETTERS.map((l) => mi(l === 'X' ? MX : M(l), v(C.S.vars[l] ?? 0), v(C.S.vars[l] ?? 0)))],
+      ['LISTS', LN.map((l) => { const a = C.S.lists[l]; return mi(M('`L`_' + l[1]), a.length ? v(a) : 'empty', a.length ? v(a) : ''); })],
+      ['MATRIX', C.MATS.map((m) => { const x = C.S.mats[m]; return mi(esc(`[${m}]`), x ? `${x.r}×${x.c}` : 'empty', x ? v(x) : ''); })],
+      ['Y-VARS', C.YN.map((y) => mi(M('`Y`_' + y.slice(1)), C.S.Y[y] || 'empty', C.S.Y[y] || ''))],
+      ['ANS', [mi('Ans', v(C.S.ans), v(C.S.ans))]],
+    ] };
+  },
   ZOOM: () => ({ title: 'ZOOM', tabs: [['ZOOM', [['Zoom In', 'in'], ['Zoom Out', 'out'], ['ZDecimal', 'dec'], ['ZSquare', 'sq'], ['ZStandard', 'std'], ['ZTrig', 'trig'], ['ZInteger', 'int'], ['ZoomStat', 'stat'], ['ZoomFit', 'fit'], ['ZPrevious', 'prev']].map(([l, z]) => ({ l, a: () => go(new GraphScreen({ zoom: z })), d: '' }))]] }),
   CALC: () => ({ title: 'CALC', tabs: [['CALC', (U.graph.mode === 'SEQ' ? [['value', 'value']] : fnMode() ? [['value', 'value'], ['zero', 'zero'], ['minimum', 'min'], ['maximum', 'max'], ['intersect', 'intersect'], ['dy/dx', 'deriv'], ['∫f(x)dx', 'integral'], ['Tangent line', 'tangent']] : [['value', 'value'], ['dy/dx', 'deriv']]).map(([l, op]) => ({ l, a: () => go(new GraphScreen({ calc: op })), d: '', h: CALCSYM[op] && M(CALCSYM[op][0]), s: CALCSYM[op]?.[1] }))]] }),
 };
 const CALCSYM = { value: ['f(a)', 'Value'], zero: ['f(x) = 0', 'Zero'], min: ['min f(x)', 'Minimum'], max: ['max f(x)', 'Maximum'], intersect: ['f(x) = g(x)', 'Intersection'], deriv: ['@f{d~y}{d~x}', 'Slope'], integral: ['∫_a^b f(x)@,d~x', 'Area'], tangent: ['y = f′(a)(x − a) + f(a)', 'Tangent line'] };
 const menuRow = (x) => (x.h ? `<span class="ml">${x.h}</span>${x.s ? `<span class="ms">${esc(x.s)}</span>` : ''}` : `<span>${esc(x.l)}</span>`);
+let CONF = { q: '', d: '', fn: () => {} };
+const ask = (q, d, fn) => { CONF = { q, d, fn }; push(new MenuScreen('CONFIRM')); };
 class MenuScreen {
   constructor(name, tab) { this.name = name; const m = MENUS[name](); this.title = m.title; this.ti = Math.max(0, tab ? m.tabs.findIndex((t) => t[0] === tab) : 0); this.i = 0; }
   items() { const m = MENUS[this.name](); this.tabs = m.tabs; return m.tabs[this.ti][1]; }
@@ -2289,7 +2326,7 @@ function catalogItems() {
   const out = [];
   for (const k in C.F) if (!C.F[k].hidden) out.push({ ins: k + (C.F[k].optParen ? '' : '('), name: k, syntax: C.F[k].syntax, desc: C.F[k].desc });
   C.CMD.forEach((k) => out.push({ ins: k + ' ', name: k, syntax: descOf(k), desc: k.includes('Stats') ? 'Summary statistics' : 'Regression' }));
-  [['nPr', ' nPr ', 'Permutations'], ['nCr', ' nCr ', 'Combinations'], ['►Frac', '►Frac', 'Display as a fraction'], ['►Dec', '►Dec', 'Display as a decimal'], ['and', ' and ', 'Logical and'], ['or', ' or ', 'Logical or'], ['xor', ' xor ', 'Logical xor'], ['Ans', 'Ans', 'Last answer'], ['LEFT', 'LEFT', 'invNorm tail'], ['CENTER', 'CENTER', 'invNorm tail'], ['RIGHT', 'RIGHT', 'invNorm tail']]
+  [[':', ':', 'Separates statements'], ['nPr', ' nPr ', 'Permutations'], ['nCr', ' nCr ', 'Combinations'], ['►Frac', '►Frac', 'Display as a fraction'], ['►Dec', '►Dec', 'Display as a decimal'], ['and', ' and ', 'Logical and'], ['or', ' or ', 'Logical or'], ['xor', ' xor ', 'Logical xor'], ['Ans', 'Ans', 'Last answer'], ['LEFT', 'LEFT', 'invNorm tail'], ['CENTER', 'CENTER', 'invNorm tail'], ['RIGHT', 'RIGHT', 'invNorm tail']]
     .forEach(([n, i, d]) => out.push({ ins: i, name: n, syntax: n, desc: d }));
   [...C.STATV, ...C.WINV].forEach((n) => out.push({ ins: n, name: n, syntax: n, desc: C.STATV.includes(n) ? 'Statistic' : 'Window value' }));
   const key = (s) => s.replace(/^[^A-Za-z]+/, '').toLowerCase() || s;
@@ -3041,10 +3078,10 @@ const FKEYS = [
   ['matrix', 'MATRIX', 'det', 'F', 'menu:MATRIX', 'ins:det(', 'menu'], ['vars', 'VARS', 'y-vars', 'G', 'menu:VARS', 'menu:VARS:Y-VARS', 'menu'], ['fin', 'FIN', 'tvm', 'H', 'menu:FIN', 'tvm', 'menu'], ['trig', 'TRIG', 'hyp', 'I', 'menu:TRIG', 'menu:TRIG:HYP', 'menu'], ['catalog', 'CATALOG', 'help', 'J', 'catalog', 'catalog', 'menu'],
   ['sin', 'sin', 'sin⁻¹', 'K', 'ins:sin(', 'ins:sin⁻¹(', ''], ['cos', 'cos', 'cos⁻¹', 'L', 'ins:cos(', 'ins:cos⁻¹(', ''], ['tan', 'tan', 'tan⁻¹', 'M', 'ins:tan(', 'ins:tan⁻¹(', ''], ['pow', ICON_POW, 'π', 'N', 'ins:^', 'ins:π', ''], ['sqrt', ICON_SQRT, 'ˣ√', 'O', 'ins:√(', 'ins:ˣ√', ''],
   ['sq', 'x²', 'x³', 'P', 'ins:²', 'ins:³', ''], ['inv', 'x⁻¹', 'ᵀ', 'Q', 'ins:⁻¹', 'ins:ᵀ', ''], ['log', 'log', '10ˣ', 'R', 'ins:log(', 'ins:10^(', ''], ['ln', 'ln', 'eˣ', 'S', 'ins:ln(', 'ins:e^(', ''], ['ncr', 'nCr', 'nPr', 'T', 'ins: nCr ', 'ins: nPr ', ''],
-  ['ans', 'Ans', 'entry', 'U', 'ins:Ans', 'entry', ''], ['sto', 'STO→', ':', 'V', 'ins:→', 'ins::', ''], ['abs', '|x|', '°', 'W', 'ins:abs(', 'ins:°', ''], ['frac', '<span class="pf ky"><span>n</span><span>d</span></span>', 'F◄►D', 'X', 'frac', 'ins:►F◄►D', ''], ['fact', '!', '%', 'Y', 'ins:!', 'ins:%', ''],
+  ['ans', 'Ans', 'entry', 'U', 'ins:Ans', 'entry', ''], ['sto', 'STO→', 'rcl', 'V', 'ins:→', 'menu:RCL', ''], ['abs', '|x|', '°', 'W', 'ins:abs(', 'ins:°', ''], ['frac', '<span class="pf ky"><span>n</span><span>d</span></span>', 'Un/d', 'X', 'frac', 'mixed', ''], ['fact', '!', '%', 'Y', 'ins:!', 'ins:%', ''],
 ];
 const NUMS = [['7', '7', 'num'], ['8', '8', 'num'], ['9', '9', 'num'], ['lp', '(', 'op', 'ins:(', 'ins:{', '{'], ['rp', ')', 'op', 'ins:)', 'ins:}', '}'], ['4', '4', 'num'], ['5', '5', 'num'], ['6', '6', 'num'], ['mul', '×', 'op', 'ins:*'], ['div', '÷', 'op', 'ins:/'],
-  ['1', '1', 'num'], ['2', '2', 'num'], ['3', '3', 'num'], ['add', '+', 'op', 'ins:+'], ['sub', '−', 'op', 'ins:-'], ['0', '0', 'num'], ['dot', '.', 'num', 'ins:.', 'ins:i', 'i'], ['neg', '(−)', 'num', 'neg'], ['comma', ',', 'op', 'ins:,', 'ins:ᴇ', 'ᴇ'], ['enter', 'ENTER', 'ent', 'enter', 'solve', 'solve']];
+  ['1', '1', 'num'], ['2', '2', 'num'], ['3', '3', 'num'], ['add', '+', 'op', 'ins:+', 'menu:MEMORY', 'mem'], ['sub', '−', 'op', 'ins:-', 'neg', '(−)'], ['0', '0', 'num'], ['dot', '.', 'num', 'ins:.', 'ins:i', 'i'], ['comma', ',', 'op', 'ins:,', 'ins:ᴇ', 'ᴇ'], ['fd', 'F◄►D', 'op fd', 'ins:►F◄►D', 'ins:►n/d◄►Un/d', 'a b/c'], ['enter', 'ENTER', 'ent', 'enter', 'solve', 'solve']];
 const KEYS = {};
 function buildKeys() {
   const reg = (id, ma, sa, al) => (KEYS[id] = { ma, sa, al });
@@ -3053,8 +3090,11 @@ function buildKeys() {
   $('#keys').innerHTML = FKEYS.map(([id, l, s, al, ma, sa, kind]) => { reg(id, ma, sa, al); return `<div class="kc"><div class="kl"><span class="s">${esc(s)}</span><span class="a">${al}</span></div><button class="k ${kind}" data-k="${id}" ${id === 'frac' ? 'aria-label="fraction"' : ''}><span class="m">${l.startsWith('<') ? l : esc(l)}</span></button></div>`; }).join('');
   $('#nums').innerHTML = NUMS.map(([id, l, kind, ma, sa, sl]) => { reg(id, ma || 'ins:' + l, sa); return `<button class="k ${kind}" data-k="${id}" ${id === 'frac' ? 'aria-label="fraction"' : ''}>${sl ? `<span class="in">${esc(sl)}</span>` : ''}<span class="m">${l}</span></button>`; }).join('');
   document.addEventListener('mousedown', (e) => { if (e.target.closest('[data-k]')) e.preventDefault(); });
+  document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-k]')) buzz(); });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { b.blur(); press(b.dataset.k); } });
 }
+// a short tick on every key: the phone's motor in the app, the browser's vibration API elsewhere
+function buzz() { try { if (window.AndroidBridge && AndroidBridge.vibrate) AndroidBridge.vibrate(12); else if (navigator.vibrate) navigator.vibrate(10); } catch (e) { } }
 function press(id) {
   const k = KEYS[id]; if (!k) return;
   if (id === 'shift') { K.shift = !K.shift; return refresh(); }
