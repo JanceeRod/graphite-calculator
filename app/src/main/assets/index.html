@@ -243,6 +243,8 @@ body.shift .cur::before{background:#ff9a84;width:4px;left:-2px}body.alpha .cur::
 .mlist{flex:1;overflow-y:auto;padding:3px 0}
 .mi{display:flex;gap:8px;padding:3px 12px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mi .n{color:var(--mute);width:20px;flex:none}
+.mi{align-items:center;min-height:26px}.mi .ml{flex:none}.mi .ms{margin-left:auto;padding-left:12px;color:var(--mute);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis}.mi.on .ms{color:inherit;opacity:.75}
+.ov{text-decoration:overline;text-decoration-thickness:1px}.hat{position:relative;display:inline-block}.hat::after{content:'ˆ';position:absolute;left:55%;top:-.32em;transform:translateX(-50%);font-size:.9em}
 .mi.on .n{color:var(--ink)}
 .hint{flex:none;padding:5px 12px;font:12.5px/1.35 var(--sans);color:var(--mute);border-top:1px solid var(--line);min-height:28px}
 .hint b{color:var(--ink)}
@@ -1789,11 +1791,13 @@ function rowFrom(tk) {
 }
 const serRow = (row) => row.map((n) => (n.t ? TPL[n.t].ser(n.c.map(serRow)) : n.s)).join('');
 const TOKDISP = { '*': '×', '-': '−', '²': '<sup>2</sup>', '³': '<sup>3</sup>', '⁻¹': '<sup>-1</sup>', 'ᵀ': '<sup>T</sup>', '/': '/' };
-const MX = '<i class="mx">x</i>';
+const MX = '<i class="mx">x</i>', MD = '<i class="mx">d</i>';
 const combHTML = (a, o, b) => `<span class="pc"><span class="cs">${a}</span>${o}<span class="cs">${b}</span></span>`;
 function tokHTML(s) {
   if (TOKDISP[s]) return TOKDISP[s];
   if (s === 'X') return MX;
+  if (s.endsWith('(') && DISPN[s.slice(0, -1)]) return M(DISPN[s.slice(0, -1)]) + '(';
+  const op = DISPOP[s.trim()]; if (op && s !== s.trim()) return ` ${op} `;
   let m = s.match(/^([LY])([0-9])$/); if (m) return `${m[1]}<sub>${m[2]}</sub>`;
   return esc(s);
 }
@@ -1817,7 +1821,7 @@ function tplHTML(n, cur) {
     case 'logb': return `log<sub>${S[0]}</sub>(${S[1]})`;
     case 'sum': return bigOp(S[2], 'Σ', S[0] + '=' + S[1]) + '(' + S[3] + ')';
     case 'int': return bigOp(S[1], '∫', S[0]) + S[2] + 'd' + S[3];
-    case 'deriv': return `<span class="pf"><span>d</span><span>d${S[0]}</span></span>(${S[1]})|<sub>${rowHTML(n.c[0], null)}=${S[2]}</sub>`;
+    case 'deriv': return `<span class="pf"><span>${MD}</span><span>${MD}${S[0]}</span></span>(${S[1]})|<sub>${rowHTML(n.c[0], null)}=${S[2]}</sub>`;
     case 'ncr': case 'npr': return combHTML(S[0], n.t === 'ncr' ? 'C' : 'P', S[1]);
     case 'mixed': return `${S[0]}<span class="pf"><span>${S[1]}</span><span>${S[2]}</span></span>`;
   }
@@ -1987,7 +1991,7 @@ function pp(n) {
       if (o === '*') return W(n.a, 5) + (leadsWithDigit(n.b) ? '·' : '') + W(n.b, 6);
       if (o === '+' || o === '-') return W(n.a, 4) + (o === '-' ? '−' : '+') + W(n.b, 5);
       if (o === 'nPr' || o === 'nCr') return combHTML(pp(n.a), o[1], pp(n.b));
-      if (o === 'and' || o === 'or' || o === 'xor') return W(n.a, prec(n)) + ` ${o} ` + W(n.b, prec(n) + 1);
+      if (o === 'and' || o === 'or' || o === 'xor') return W(n.a, prec(n)) + ` ${DISPOP[o]} ` + W(n.b, prec(n) + 1);
       return W(n.a, 4) + ` ${o} ` + W(n.b, 4);
     }
     case 'post': { const a = W(n.a, 9); return a + ({ sq: '<sup>2</sup>', cube: '<sup>3</sup>', inv: '<sup>-1</sup>', fact: '!', deg: '°', rad: 'ʳ', T: 'ᵀ', pct: '%' })[n.o]; }
@@ -2000,11 +2004,11 @@ function pp(n) {
         case 'logBASE': return 'log<sub>' + x(1) + '</sub>' + par(x(0));
         case 'exp': return 'e<sup>' + x(0) + '</sup>';
         case 'mixedNum': return x(0) + `<span class="pf"><span>${x(1)}</span><span>${x(2)}</span></span>`;
-        case 'fnInt': if (A.length >= 4) return bigOp(x(3), '∫', x(2)) + x(0) + 'd' + x(1); break;
+        case 'fnInt': if (A.length >= 4) return bigOp(x(3), '∫', x(2)) + x(0) + '&thinsp;' + MD + x(1); break;
         case 'Σ': if (A.length >= 4) return bigOp(x(3), 'Σ', x(1) + '=' + x(2)) + par(x(0)); break;
-        case 'nDeriv': if (A.length >= 3) return `<span class="pf"><span>d</span><span>d${x(1)}</span></span>` + par(x(0)) + `|<sub>${x(1)}=${x(2)}</sub>`; break;
+        case 'nDeriv': if (A.length >= 3) return `<span class="pf"><span>${MD}</span><span>${MD}${x(1)}</span></span>` + par(x(0)) + `|<sub>${x(1)}=${x(2)}</sub>`; break;
       }
-      return esc(n.name) + par(A.join(','));
+      return (DISPN[n.name] ? M(DISPN[n.name]) : esc(n.name)) + par(A.join(','));
     }
     case 'store': { const t = n.target; const tg = t.t === 'var' || t.t === 'wv' ? t.name : t.t === 'lv' ? 'L<sub>' + t.name[1] + '</sub>' : t.t === 'mv' ? '[' + t.name + ']' : 'rand'; return pp(n.e) + '→' + tg; }
     case 'conv': return pp(n.e) + ({ frac: '►Frac', dec: '►Dec', fd: '►F◄►D', mixed: '►n/d◄►Un/d', dms: '►DMS', rect: '►Rect', polar: '►Polar' })[n.v];
@@ -2037,6 +2041,17 @@ const push = (s) => S.push(s);
 const pop = () => { if (S.length > 1) S.pop(); };
 const go = (s) => { S.length = 1; if (s) S.push(s); };
 const K = { shift: false, alpha: false, lock: false };
+// menus and the catalog sit on top of the screen you were on; BACK closes them all at once
+const isOverlay = (s) => s instanceof MenuScreen || s instanceof Catalog;
+const closeOverlays = () => { while (S.length > 1 && isOverlay(topS())) S.pop(); };
+const backable = (s) => isOverlay(s) || s instanceof GraphScreen || s instanceof TableScreen || s instanceof Result;
+function goBack() {
+  const t = topS();
+  if (isOverlay(t)) closeOverlays();
+  else if (t instanceof Result) pop();
+  else if (t instanceof GraphScreen && t.nf) t.nf = null;
+  else go();
+}
 
 /* ---------- HOME ---------- */
 class Home {
@@ -2082,6 +2097,127 @@ class Home {
   mount(b) { const h = b.querySelector('.hist'); const on = h.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' }); else h.scrollTop = h.scrollHeight; }
 }
 
+/* ---------- math labels ----------
+   M() turns a small notation into HTML: single letters are math italic, known function words stay upright,
+   _x / ^x are sub/superscripts ({…} groups), `text` is literal, ~ separates letters, @f{a}{b} fraction,
+   @r{index}{body} root, @c{n}{C}{r} nCr, @o{x} bar, @h{p} hat, @, thin space. */
+const KW = new Set(['sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'det', 'dim', 'min', 'max', 'lcm', 'gcd', 'mod', 'trunc', 'round', 'arg', 'Re', 'Im', 'med', 'rand', 'ref', 'rref', 'atan2', 'argmin', 'argmax', 'shuffle']);
+function M(s) {
+  let i = 0, h = '';
+  const grp = () => {
+    if (s[i] === '{') { let d = 1, j = i + 1; while (j < s.length && d) { if (s[j] === '{') d++; else if (s[j] === '}') d--; j++; } const inner = s.slice(i + 1, j - 1); i = j; return M(inner); }
+    return M(s[i++] ?? '');
+  };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '@') {
+      const k = s[i + 1]; i += 2;
+      if (k === 'f') { const a = grp(), b = grp(); h += `<span class="pf"><span>${a}</span><span>${b}</span></span>`; }
+      else if (k === 'r') { const a = grp(), b = grp(); h += (a ? `<sup class="ix">${a}</sup>` : '') + `<span class="pr"><span class="rs">√</span><span class="rb">${b}</span></span>`; }
+      else if (k === 'c') { const a = grp(), o = grp(), b = grp(); h += combHTML(a, o, b); }
+      else if (k === 'o') h += `<span class="ov">${grp()}</span>`;
+      else if (k === 'h') h += `<span class="hat">${grp()}</span>`;
+      else if (k === ',') h += '&thinsp;';
+      continue;
+    }
+    if (c === '_') { i++; h += `<sub>${grp()}</sub>`; continue; }
+    if (c === '^') { i++; h += `<sup>${grp()}</sup>`; continue; }
+    if (c === '~') { i++; continue; }
+    if (c === '`') { const j = s.indexOf('`', i + 1); h += esc(s.slice(i + 1, j)); i = j + 1; continue; }
+    const m = /^[A-Za-zα-ωϕϑ]+/.exec(s.slice(i));
+    if (m) { const w = m[0]; i += w.length; if (KW.has(w)) h += esc(w); else for (const ch of w) h += `<i class="mx">${esc(ch)}</i>`; continue; }
+    h += esc(c); i++;
+  }
+  return h;
+}
+
+// what each menu item looks like on paper, and its plain name (null = show the item's current value instead)
+const SYM = {
+  // MATH
+  '►Frac': ['0.75 ▸ @f{3}{4}', 'To fraction'], '►Dec': ['@f{3}{4} ▸ 0.75', 'To decimal'],
+  '³': ['x^3', 'Cube'], '³√(': ['@r{3}{x}', 'Cube root'], 'ˣ√': ['@r{x}{y}', 'x-th root'],
+  'fMin(': ['argmin_{a≤x≤b}@,f(x)', 'x at the minimum'], 'fMax(': ['argmax_{a≤x≤b}@,f(x)', 'x at the maximum'],
+  'nDeriv(': ['@f{d}{d~x}f(x)|_{x=a}', 'Derivative at a point'], 'fnInt(': ['∫_a^b f(x)@,d~x', 'Definite integral'],
+  'Σ(': ['Σ_{n=a}^{b} f(n)', 'Summation'], 'logBASE(': ['log_b(x)', 'Logarithm, base b'],
+  // NUM
+  'abs(': ['|x|', 'Absolute value'], 'round(': ['round(x, n)', 'Round to n places'], 'iPart(': ['trunc(x)', 'Integer part'],
+  'fPart(': ['x − trunc(x)', 'Fractional part'], 'int(': ['⌊x⌋', 'Floor (greatest integer)'],
+  'min(': ['min(a, b)', 'Smallest'], 'max(': ['max(a, b)', 'Largest'], 'lcm(': ['lcm(a, b)', 'Least common multiple'],
+  'gcd(': ['gcd(a, b)', 'Greatest common divisor'], 'remainder(': ['a mod b', 'Remainder'],
+  '►n/d◄►Un/d': ['@f{7}{2} ⇄ 3@f{1}{2}', 'Improper ⇄ mixed'], '►F◄►D': ['@f{3}{4} ⇄ 0.75', 'Fraction ⇄ decimal'],
+  // PRB
+  'rand': ['U ∈ [0, 1)', 'Random number'], ' nPr ': ['@c{n}{P}{r}', 'Permutations'], ' nCr ': ['@c{n}{C}{r}', 'Combinations'],
+  '!': ['n!', 'Factorial'], 'randInt(': ['k ∈ {a, …, b}', 'Random integer'], 'randNorm(': ['X ~ `N`(μ, σ)', 'Random normal'],
+  'randBin(': ['X ~ `B`(n, p)', 'Random binomial'], 'randIntNoRep(': ['shuffle {a, …, b}', 'Random order, no repeats'],
+  // CMPLX
+  'conj(': ['@o{z}', 'Complex conjugate'], 'real(': ['Re(z)', 'Real part'], 'imag(': ['Im(z)', 'Imaginary part'],
+  'angle(': ['arg(z)', 'Argument (angle)'], '►Rect': ['▸ a + b~i', 'To rectangular'], '►Polar': ['▸ r~e^{i~θ}', 'To polar'], 'i': ['i', 'Imaginary unit'],
+  'solve(': ['f(x) = 0', 'Solve for a variable'],
+  // LIST
+  'SortA(': ['`L` ↑', 'Sort ascending'], 'SortD(': ['`L` ↓', 'Sort descending'], 'dim(': ['dim(`L`)', 'Length or size'],
+  'Fill(': ['`L` ← c', 'Fill with a value'], 'seq(': ['{f(k)}_{k=a}^{b}', 'Sequence'], 'cumSum(': ['Σ_{i≤k}`L`_i', 'Running totals'],
+  'ΔList(': ['Δ`L`', 'Differences'], 'augment(': ['[ A | B ]', 'Join together'], 'List►matr(': ['{`L`} ▸ [A]', 'Lists to matrix'],
+  'Matr►list(': ['[A] ▸ {`L`}', 'Matrix to lists'], 'mean(': ['@o{x}', 'Mean'], 'median(': ['med(`L`)', 'Median'],
+  'sum(': ['Σ`L`', 'Sum'], 'prod(': ['Π`L`', 'Product'], 'stdDev(': ['s', 'Sample standard deviation'], 'variance(': ['s^2', 'Sample variance'],
+  // DRAW
+  'ClrDraw': ['∅', 'Clear drawing'], 'Line(': ['`Line`(x_1, y_1, x_2, y_2)', 'Line segment'], 'Horizontal(': ['y = c', 'Horizontal line'],
+  'Vertical(': ['x = c', 'Vertical line'], 'Tangent(': ['y = f′(a)(x − a) + f(a)', 'Tangent line'], 'DrawF(': ['y = f(x)', 'Draw a function'],
+  'Shade(': ['g(x) ≤ y ≤ f(x)', 'Shade between'], 'DrawInv(': ['x = f(y)', 'Draw the inverse'],
+  'Circle(': ['(x − h)^2 + (y − k)^2 = r^2', 'Circle'], 'Text(': ['`"text"`', 'Write text'], '"': ['`"`', 'Quote mark'],
+  'Pt-On(': ['• (x, y)', 'Point on'], 'Pt-Off(': ['∘ (x, y)', 'Point off'],
+  // DISTR
+  'normalpdf(': ['ϕ(x, μ, σ)', 'Normal PDF'], 'normalcdf(': ['Φ(a, b, μ, σ)', 'Normal CDF'], 'invNorm(': ['Φ^{−1}(p, μ, σ)', 'Inverse normal'],
+  'invT(': ['t^{−1}(p, ν)', 'Inverse t'], 'tpdf(': ['f_t(x, ν)', 't PDF'], 'tcdf(': ['F_t(a, b, ν)', 't CDF'],
+  'χ²pdf(': ['f_{χ^2}(x, k)', 'χ² PDF'], 'χ²cdf(': ['F_{χ^2}(a, b, k)', 'χ² CDF'], 'Fpdf(': ['f_F(x, d_1, d_2)', 'F PDF'], 'Fcdf(': ['F_F(a, b, d_1, d_2)', 'F CDF'],
+  'binompdf(': ['`P`(X = x), X ~ `B`(n, p)', 'Binomial PDF'], 'binomcdf(': ['`P`(X ≤ x), X ~ `B`(n, p)', 'Binomial CDF'],
+  'invBinom(': ['min x : `P`(X ≤ x) ≥ α', 'Inverse binomial'],
+  'poissonpdf(': ['`P`(X = x), X ~ `Pois`(λ)', 'Poisson PDF'], 'poissoncdf(': ['`P`(X ≤ x), X ~ `Pois`(λ)', 'Poisson CDF'],
+  'geometpdf(': ['`P`(X = x), X ~ `Geo`(p)', 'Geometric PDF'], 'geometcdf(': ['`P`(X ≤ x), X ~ `Geo`(p)', 'Geometric CDF'],
+  'ShadeNorm(': ['▨ Φ(a, b, μ, σ)', 'Shade normal area'], 'Shade_t(': ['▨ F_t(a, b, ν)', 'Shade t area'],
+  'Shadeχ²(': ['▨ F_{χ^2}(a, b, k)', 'Shade χ² area'], 'ShadeF(': ['▨ F_F(a, b, d_1, d_2)', 'Shade F area'],
+  'LEFT': ['(−∞, x]', 'Left tail'], 'CENTER': ['[−x, x]', 'Centre'], 'RIGHT': ['[x, ∞)', 'Right tail'],
+  // TEST
+  '=': ['a = b', 'Equal'], '≠': ['a ≠ b', 'Not equal'], '>': ['a > b', 'Greater than'], '≥': ['a ≥ b', 'Greater or equal'],
+  '<': ['a < b', 'Less than'], '≤': ['a ≤ b', 'Less or equal'],
+  ' and ': ['p ∧ q', 'And'], ' or ': ['p ∨ q', 'Or'], ' xor ': ['p ⊕ q', 'Exclusive or'], 'not(': ['¬p', 'Not'],
+  // MATRIX
+  'det(': ['det(A)', 'Determinant'], 'ᵀ': ['A^{`T`}', 'Transpose'], 'identity(': ['I_n', 'Identity matrix'], 'randM(': ['[rand]_{m×n}', 'Random matrix'],
+  'ref(': ['ref(A)', 'Row echelon form'], 'rref(': ['rref(A)', 'Reduced row echelon form'], 'rowSwap(': ['R_A ↔ R_B', 'Swap rows'],
+  'row+(': ['R_B ← R_B + R_A', 'Add a row'], '*row(': ['R ← k~R', 'Scale a row'], '*row+(': ['R_B ← R_B + k~R_A', 'Add a multiple of a row'],
+  // VARS
+  'RegEQ(': ['@h{y}(x)', 'Regression equation'], 'u(': ['u(n)', 'Sequence u'], 'v(': ['v(n)', 'Sequence v'], 'w(': ['w(n)', 'Sequence w'], 'n': ['n', 'Sequence variable'],
+  // FINANCE
+  'tvm_Pmt': ['`PMT`', 'Payment'], 'tvm_I%': ['`I%`', 'Interest rate'], 'tvm_PV': ['`PV`', 'Present value'], 'tvm_N': ['`N`', 'Number of payments'],
+  'tvm_FV': ['`FV`', 'Future value'], 'npv(': ['Σ@,@f{`CF`_t}{(1 + r)^t}', 'Net present value'], 'irr(': ['`NPV` = 0', 'Internal rate of return'],
+  'bal(': ['`Bal`_k', 'Balance after payment k'], 'ΣPrn(': ['Σ`Prn`', 'Principal paid'], 'ΣInt(': ['Σ`Int`', 'Interest paid'],
+  '►Nom(': ['▸ `APR`', 'To nominal rate'], '►Eff(': ['▸ `EAR`', 'To effective rate'],
+  // TRIG
+  '°': ['x°', 'Degrees'], 'ʳ': ['x^{`r`}', 'Radians'], '►DMS': ['▸ d°m′s″', 'To degrees, minutes, seconds'],
+  'R►Pr(': ['r = @r{}{x^2 + y^2}', 'Rectangular to r'], 'R►Pθ(': ['θ = atan2(y, x)', 'Rectangular to θ'],
+  'P►Rx(': ['x = r cos θ', 'Polar to x'], 'P►Ry(': ['y = r sin θ', 'Polar to y'],
+  'sinh(': ['sinh x', 'Hyperbolic sine'], 'cosh(': ['cosh x', 'Hyperbolic cosine'], 'tanh(': ['tanh x', 'Hyperbolic tangent'],
+  'sinh⁻¹(': ['sinh^{−1} x', 'Inverse hyperbolic sine'], 'cosh⁻¹(': ['cosh^{−1} x', 'Inverse hyperbolic cosine'], 'tanh⁻¹(': ['tanh^{−1} x', 'Inverse hyperbolic tangent'],
+  // STAT CALC
+  '1-Var Stats': ['@o{x}, s_x, σ_x, `Q`_1, `Med`, `Q`_3', 'One-variable statistics'], '2-Var Stats': ['@o{x}, @o{y}, Σx~y, s_x, s_y', 'Two-variable statistics'],
+};
+const REGN = { 'LinReg(ax+b)': 'Linear', 'LinReg(a+bx)': 'Linear', QuadReg: 'Quadratic', CubicReg: 'Cubic', QuartReg: 'Quartic', LnReg: 'Logarithmic', ExpReg: 'Exponential', PwrReg: 'Power', 'Med-Med': 'Median-median line', Logistic: 'Logistic', SinReg: 'Sinusoidal' };
+for (const k in REGN) if (N.regressions[k]) SYM[k] = [N.regressions[k].eq.replace(/=/, ' = ').replace(/·/g, '@,').replace(/\^\(([^()]*\([^()]*\)[^()]*|[^()]*)\)/g, '^{$1}').replace(/-/g, '−'), REGN[k] + ' regression'];
+LN.forEach((l) => (SYM[l] = ['`L`_' + l[1], null]));
+C.YN.forEach((y) => (SYM[y] = ['`Y`_' + y.slice(1), null]));
+C.WINV.forEach((w) => (SYM[w] = [w.replace(/^(X|Y|T|θ)(min|max|scl|step)$/, (_, a, b) => (a === 'θ' ? 'θ' : a.toLowerCase()) + '_{`' + b + '`}'), null]));
+const STATSYM = { 'x̄': '@o{x}', Sx: 's_x', σx: 'σ_x', 'Σx²': 'Σx^2', Σx: 'Σx', 'ȳ': '@o{y}', Sy: 's_y', σy: 'σ_y', 'Σy²': 'Σy^2', Σy: 'Σy', Σxy: 'Σx~y', minX: 'x_{`min`}', maxX: 'x_{`max`}', minY: 'y_{`min`}', maxY: 'y_{`max`}', 'Q₁': '`Q`_1', Med: '`Med`', 'Q₃': '`Q`_3' };
+C.STATV.forEach((v) => (SYM[v] = [STATSYM[v] || '`' + v + '`', null]));
+const TESTSYM = {
+  'Z-Test': 'z : μ = μ_0', 'T-Test': 't : μ = μ_0', '2-SampZTest': 'z : μ_1 = μ_2', '2-SampTTest': 't : μ_1 = μ_2', '1-PropZTest': 'z : p = p_0', '2-PropZTest': 'z : p_1 = p_2',
+  ZInterval: '@o{x} ± z^*@f{σ}{@r{}{n}}', TInterval: '@o{x} ± t^*@f{s}{@r{}{n}}', '2-SampZInt': '@o{x}_1 − @o{x}_2 ± z^*`SE`', '2-SampTInt': '@o{x}_1 − @o{x}_2 ± t^*`SE`',
+  '1-PropZInt': '@h{p} ± z^*@r{}{@f{@h{p}(1 − @h{p})}{n}}', '2-PropZInt': '@h{p}_1 − @h{p}_2 ± z^*`SE`', 'χ²-Test': 'χ^2 = Σ@f{(O − E)^2}{E}', 'χ²GOF-Test': 'χ^2 = Σ@f{(O − E)^2}{E}',
+  '2-SampFTest': 'F = @f{s_1^2}{s_2^2}', LinRegTTest: 't : β = 0', LinRegTInt: 'b ± t^*`SE`_b', 'ANOVA(': 'F = @f{`MS`_{`between`}}{`MS`_{`within`}}',
+};
+// names shown on the entry line and in history in place of the calculator's own spelling
+const DISPN = { normalpdf: 'ϕ', normalcdf: 'Φ', invNorm: 'Φ^{−1}', invT: 't^{−1}', tpdf: 'f_t', tcdf: 'F_t', 'χ²pdf': 'f_{χ^2}', 'χ²cdf': 'F_{χ^2}', Fpdf: 'f_F', Fcdf: 'F_F', real: 'Re', imag: 'Im', angle: 'arg', not: '¬', iPart: 'trunc' };
+const DISPOP = { and: '∧', or: '∨', xor: '⊕' };
+const symH = (k) => (SYM[k] ? M(SYM[k][0]) : null);
+
 /* ---------- menus ---------- */
 const DESC = { '"': 'Quote marks for Text(', 'ClrDraw': 'Erase everything drawn on the graph',  '►Frac': 'Show the answer as a fraction', '►Dec': 'Show the answer as a decimal', '³': 'Cube', 'ˣ√': 'x-th root: 3ˣ√8 = 2', ' nPr ': 'Permutations', ' nCr ': 'Combinations', '!': 'Factorial', 'ᵀ': 'Transpose', '°': 'Degrees', 'ʳ': 'Radians', '/': 'Fraction (n/d)', '=': 'Equal (1 or 0)', '≠': 'Not equal', '>': 'Greater than', '≥': 'Greater or equal', '<': 'Less than', '≤': 'Less or equal', ' and ': 'Both true', ' or ': 'Either true', ' xor ': 'Exactly one true' };
 function descOf(ins) {
@@ -2095,33 +2231,35 @@ function descOf(ins) {
   if (C.STATV.includes(k)) return C.S.stat[k] !== undefined ? fm(C.S.stat[k]) : 'run 1-Var or 2-Var Stats first';
   return '';
 }
-const insItems = (arr) => arr.map((s) => ({ l: s.trim() || s, a: 'ins:' + s, d: descOf(s) }));
+const insItems = (arr) => arr.map((s) => { const y = SYM[s]; return { l: s.trim() || s, a: 'ins:' + s, d: descOf(s), h: y ? M(y[0]) : undefined, s: y ? (y[1] ?? descOf(s)) : undefined }; });
 const fnMode = () => U.graph.mode === 'FUNC';
 const MENUS = {
   MATH: () => ({ title: 'MATH', tabs: [
     ['MATH', insItems(['►Frac', '►Dec', '³', '³√(', 'ˣ√', 'fMin(', 'fMax(', 'nDeriv(', 'fnInt(', 'Σ(', 'logBASE('])],
     ['NUM', insItems(['abs(', 'round(', 'iPart(', 'fPart(', 'int(', 'min(', 'max(', 'lcm(', 'gcd(', 'remainder(', '►n/d◄►Un/d', '►F◄►D'])],
     ['PRB', insItems(['rand', ' nPr ', ' nCr ', '!', 'randInt(', 'randNorm(', 'randBin(', 'randIntNoRep('])],
-    ['CMPLX', [...insItems(['conj(', 'real(', 'imag(', 'angle(', 'abs(', '►Rect', '►Polar']), { l: 'i', a: 'ins:i', d: 'The imaginary unit' }]],
-    ['FRAC', [{ l: 'n/d', a: 'frac', d: 'Fraction template: type the top, ▼ for the bottom, ▶ to leave' }, { l: 'Un/d', a: 'mixed', d: 'Mixed number template' }, ...insItems(['►n/d◄►Un/d', '►F◄►D', '►Frac', '►Dec'])]],
-    ['SOLVE', [{ l: 'Equation solver…', a: () => go(solverScreen()), d: 'Solve any equation for one variable' }, { l: 'solve(', a: 'ins:solve(', d: descOf('solve(') }, { l: 'Polynomial roots…', a: () => go(polyScreen()), d: 'Every root, including complex ones' }, { l: 'Linear system…', a: () => go(sysScreen()), d: 'Up to 6 equations and unknowns' }]],
+    ['CMPLX', [...insItems(['conj(', 'real(', 'imag(', 'angle(', 'abs(', '►Rect', '►Polar']), { l: 'i', a: 'ins:i', d: 'The imaginary unit', h: M('i'), s: 'Imaginary unit' }]],
+    ['FRAC', [{ l: 'n/d', a: 'frac', d: 'Fraction template: type the top, ▼ for the bottom, ▶ to leave', h: M('@f{n}{d}'), s: 'Fraction' }, { l: 'Un/d', a: 'mixed', d: 'Mixed number template', h: M('U@f{n}{d}'), s: 'Mixed number' }, ...insItems(['►n/d◄►Un/d', '►F◄►D', '►Frac', '►Dec'])]],
+    ['SOLVE', [{ l: 'Equation solver…', a: () => go(solverScreen()), d: 'Solve any equation for one variable' }, { l: 'solve(', a: 'ins:solve(', d: descOf('solve('), h: M(SYM['solve('][0]), s: SYM['solve('][1] }, { l: 'Polynomial roots…', a: () => go(polyScreen()), d: 'Every root, including complex ones' }, { l: 'Linear system…', a: () => go(sysScreen()), d: 'Up to 6 equations and unknowns' }]],
   ] }),
   LIST: () => ({ title: 'LIST', tabs: [['NAMES', insItems(LN)], ['OPS', insItems(['SortA(', 'SortD(', 'dim(', 'Fill(', 'seq(', 'cumSum(', 'ΔList(', 'augment(', 'List►matr(', 'Matr►list('])], ['MATH', insItems(['min(', 'max(', 'mean(', 'median(', 'sum(', 'prod(', 'stdDev(', 'variance('])]] }),
   STAT: () => ({ title: 'STAT', tabs: [
     ['EDIT', [{ l: 'Edit lists…', a: () => go(new ListScreen()), d: 'L1–L6 in columns' }, ...insItems(['SortA(', 'SortD(']), { l: 'Clear all lists', a: () => { LN.forEach((l) => (C.S.lists[l] = [])); U.hist.push({ in: 'Clear all lists', v: 'Done', ins: '' }); go(); }, d: 'Empties L1–L6' }]],
-    ['CALC', C.CMD.map((c) => ({ l: c, a: () => { go(); topS().key('ins:' + c + ' '); }, d: descOf(c) }))],
-    ['TESTS', Object.keys(TESTS).map((t) => ({ l: t, a: () => go(testScreen(t)), d: TESTS[t].d }))],
+    ['CALC', C.CMD.map((c) => ({ l: c, a: () => { go(); topS().key('ins:' + c + ' '); }, d: descOf(c), h: symH(c) ?? undefined, s: SYM[c]?.[1] }))],
+    ['TESTS', Object.keys(TESTS).map((t) => ({ l: t, a: () => go(testScreen(t)), d: TESTS[t].d, h: M(TESTSYM[t]), s: t.replace(/\($/, '') }))],
   ] }),
   DRAW: () => ({ title: 'DRAW', tabs: [['DRAW', insItems(['ClrDraw', 'Line(', 'Horizontal(', 'Vertical(', 'Tangent(', 'DrawF(', 'Shade(', 'DrawInv(', 'Circle(', 'Text(', '"'])], ['POINTS', insItems(['Pt-On(', 'Pt-Off('])]] }),
-  DISTR: () => ({ title: 'DISTR', tabs: [['DISTR', insItems(['normalpdf(', 'normalcdf(', 'invNorm(', 'invT(', 'tpdf(', 'tcdf(', 'χ²pdf(', 'χ²cdf(', 'Fpdf(', 'Fcdf(', 'binompdf(', 'binomcdf(', 'invBinom(', 'poissonpdf(', 'poissoncdf(', 'geometpdf(', 'geometcdf('])], ['DRAW', insItems(['ShadeNorm(', 'Shade_t(', 'Shadeχ²(', 'ShadeF('])], ['PICTURE', Object.keys(DISTS).map((d) => ({ l: d + '…', a: () => go(distScreen(d)), d: 'Fill in the values and see the shaded picture' }))], ['TAIL', insItems(['LEFT', 'CENTER', 'RIGHT'])]] }),
+  DISTR: () => ({ title: 'DISTR', tabs: [['DISTR', insItems(['normalpdf(', 'normalcdf(', 'invNorm(', 'invT(', 'tpdf(', 'tcdf(', 'χ²pdf(', 'χ²cdf(', 'Fpdf(', 'Fcdf(', 'binompdf(', 'binomcdf(', 'invBinom(', 'poissonpdf(', 'poissoncdf(', 'geometpdf(', 'geometcdf('])], ['DRAW', insItems(['ShadeNorm(', 'Shade_t(', 'Shadeχ²(', 'ShadeF('])], ['PICTURE', Object.keys(DISTS).map((d) => ({ l: d + '…', a: () => go(distScreen(d)), d: 'Fill in the values and see the shaded picture', h: symH(d + '(') ?? undefined, s: SYM[d + '(']?.[1] + ' · picture' }))], ['TAIL', insItems(['LEFT', 'CENTER', 'RIGHT'])]] }),
   TEST: () => ({ title: 'TEST', tabs: [['TEST', insItems(['=', '≠', '>', '≥', '<', '≤'])], ['LOGIC', insItems([' and ', ' or ', ' xor ', 'not('])]] }),
-  MATRIX: () => ({ title: 'MATRIX', tabs: [['NAMES', insItems(C.MATS.map((m) => `[${m}]`))], ['MATH', insItems(['det(', 'ᵀ', 'dim(', 'Fill(', 'identity(', 'randM(', 'augment(', 'Matr►list(', 'List►matr(', 'cumSum(', 'ref(', 'rref(', 'rowSwap(', 'row+(', '*row(', '*row+('])], ['EDIT', C.MATS.map((m) => ({ l: `[${m}]`, a: () => go(matScreen(m)), d: descOf(`[${m}]`) }))]] }),
-  VARS: () => ({ title: 'VARS', tabs: [['WINDOW', insItems(C.WINV)], ['STATS', insItems([...C.STATV, 'RegEQ('])], ['Y-VARS', insItems(C.YN)], ['SEQ', [...insItems(['u(', 'v(', 'w(']), { l: 'n', a: 'ins:n', d: 'Sequence variable' }]]] }),
+  MATRIX: () => ({ title: 'MATRIX', tabs: [['NAMES', insItems(C.MATS.map((m) => `[${m}]`)).map((x) => ({ ...x, h: esc(x.l), s: x.d }))], ['MATH', insItems(['det(', 'ᵀ', 'dim(', 'Fill(', 'identity(', 'randM(', 'augment(', 'Matr►list(', 'List►matr(', 'cumSum(', 'ref(', 'rref(', 'rowSwap(', 'row+(', '*row(', '*row+('])], ['EDIT', C.MATS.map((m) => ({ l: `[${m}]`, a: () => go(matScreen(m)), d: descOf(`[${m}]`), h: esc(`[${m}]`), s: 'Edit · ' + descOf(`[${m}]`) }))]] }),
+  VARS: () => ({ title: 'VARS', tabs: [['WINDOW', insItems(C.WINV)], ['STATS', insItems([...C.STATV, 'RegEQ('])], ['Y-VARS', insItems(C.YN)], ['SEQ', [...insItems(['u(', 'v(', 'w(']), { l: 'n', a: 'ins:n', d: 'Sequence variable', h: M('n'), s: 'Sequence variable' }]]] }),
   FIN: () => ({ title: 'FINANCE', tabs: [['CALC', [{ l: 'TVM solver…', a: 'tvm', d: 'Loans, savings and annuities' }, ...insItems(['tvm_Pmt', 'tvm_I%', 'tvm_PV', 'tvm_N', 'tvm_FV', 'npv(', 'irr(', 'bal(', 'ΣPrn(', 'ΣInt(', '►Nom(', '►Eff('])]]] }),
   TRIG: () => ({ title: 'TRIG', tabs: [['ANGLE', insItems(['°', 'ʳ', '►DMS', 'R►Pr(', 'R►Pθ(', 'P►Rx(', 'P►Ry('])], ['HYP', insItems(['sinh(', 'cosh(', 'tanh(', 'sinh⁻¹(', 'cosh⁻¹(', 'tanh⁻¹('])]] }),
   ZOOM: () => ({ title: 'ZOOM', tabs: [['ZOOM', [['Zoom In', 'in'], ['Zoom Out', 'out'], ['ZDecimal', 'dec'], ['ZSquare', 'sq'], ['ZStandard', 'std'], ['ZTrig', 'trig'], ['ZInteger', 'int'], ['ZoomStat', 'stat'], ['ZoomFit', 'fit'], ['ZPrevious', 'prev']].map(([l, z]) => ({ l, a: () => go(new GraphScreen({ zoom: z })), d: '' }))]] }),
-  CALC: () => ({ title: 'CALC', tabs: [['CALC', (U.graph.mode === 'SEQ' ? [['value', 'value']] : fnMode() ? [['value', 'value'], ['zero', 'zero'], ['minimum', 'min'], ['maximum', 'max'], ['intersect', 'intersect'], ['dy/dx', 'deriv'], ['∫f(x)dx', 'integral'], ['Tangent line', 'tangent']] : [['value', 'value'], ['dy/dx', 'deriv']]).map(([l, op]) => ({ l, a: () => go(new GraphScreen({ calc: op })), d: '' }))]] }),
+  CALC: () => ({ title: 'CALC', tabs: [['CALC', (U.graph.mode === 'SEQ' ? [['value', 'value']] : fnMode() ? [['value', 'value'], ['zero', 'zero'], ['minimum', 'min'], ['maximum', 'max'], ['intersect', 'intersect'], ['dy/dx', 'deriv'], ['∫f(x)dx', 'integral'], ['Tangent line', 'tangent']] : [['value', 'value'], ['dy/dx', 'deriv']]).map(([l, op]) => ({ l, a: () => go(new GraphScreen({ calc: op })), d: '', h: CALCSYM[op] && M(CALCSYM[op][0]), s: CALCSYM[op]?.[1] }))]] }),
 };
+const CALCSYM = { value: ['f(a)', 'Value'], zero: ['f(x) = 0', 'Zero'], min: ['min f(x)', 'Minimum'], max: ['max f(x)', 'Maximum'], intersect: ['f(x) = g(x)', 'Intersection'], deriv: ['@f{d~y}{d~x}', 'Slope'], integral: ['∫_a^b f(x)@,d~x', 'Area'], tangent: ['y = f′(a)(x − a) + f(a)', 'Tangent line'] };
+const menuRow = (x) => (x.h ? `<span class="ml">${x.h}</span>${x.s ? `<span class="ms">${esc(x.s)}</span>` : ''}` : `<span>${esc(x.l)}</span>`);
 class MenuScreen {
   constructor(name, tab) { this.name = name; const m = MENUS[name](); this.title = m.title; this.ti = Math.max(0, tab ? m.tabs.findIndex((t) => t[0] === tab) : 0); this.i = 0; }
   items() { const m = MENUS[this.name](); this.tabs = m.tabs; return m.tabs[this.ti][1]; }
@@ -2140,7 +2278,7 @@ class MenuScreen {
   html() {
     const it = this.items();
     return `<div class="scr"><div class="mtabs">${this.tabs.map((t, i) => `<span class="${i === this.ti ? 't' : ''}" data-tap="t:${i}">${esc(t[0])}</span>`).join('')}</div>
-      <div class="mlist">${it.map((x, i) => `<div class="mi${i === this.i ? ' on' : ''}" data-tap="i:${i}"><span class="n">${i < 9 ? i + 1 + ':' : i === 9 ? '0:' : ''}</span><span>${esc(x.l)}</span></div>`).join('')}</div>
+      <div class="mlist">${it.map((x, i) => `<div class="mi${i === this.i ? ' on' : ''}" data-tap="i:${i}"><span class="n">${i < 9 ? i + 1 + ':' : i === 9 ? '0:' : ''}</span>${menuRow(x)}</div>`).join('')}</div>
       <div class="hint">${esc(it[this.i]?.d || '◀ ▶ tabs · ▲ ▼ items · ENTER or a number picks')}</div></div>`;
   }
   mount(b) { b.querySelector('.mi.on')?.scrollIntoView({ block: 'nearest' }); }
@@ -2169,7 +2307,7 @@ class Catalog {
   }
   html() {
     const a = Math.max(0, this.i - 40), b = Math.min(this.items.length, this.i + 60);
-    return `<div class="scr"><div class="ttlbar">Catalog <span style="font-weight:500;color:var(--mute);font-size:12px">· type a letter to jump</span></div><div class="mlist">${this.items.slice(a, b).map((x, k) => `<div class="mi${a + k === this.i ? ' on' : ''}" data-tap="${a + k}"><span>${esc(x.name)}</span></div>`).join('')}</div><div class="hint"><b>${esc(this.items[this.i].syntax)}</b><br>${esc(this.items[this.i].desc)}</div></div>`;
+    return `<div class="scr"><div class="ttlbar">Catalog <span style="font-weight:500;color:var(--mute);font-size:12px">· type a letter to jump</span></div><div class="mlist">${this.items.slice(a, b).map((x, k) => `<div class="mi${a + k === this.i ? ' on' : ''}" data-tap="${a + k}">${SYM[x.ins] ? `<span class="ml">${M(SYM[x.ins][0])}</span><span class="ms">${esc(SYM[x.ins][1] ?? x.name)}</span>` : `<span>${esc(x.name)}</span>`}</div>`).join('')}</div><div class="hint"><b>${esc(this.items[this.i].syntax)}</b><br>${esc(this.items[this.i].desc)}</div></div>`;
   }
   tap(v) { this.i = +v; this.key('enter'); }
   mount(b) { b.querySelector('.mi.on')?.scrollIntoView({ block: 'center' }); }
@@ -2930,13 +3068,14 @@ function dispatch(act) {
   if (!act) return refresh();
   if (act === 'xvar') act = 'ins:' + ({ FUNC: 'X', PAR: 'T', POL: 'θ', SEQ: 'n' })[U.graph.mode];
   if (act === 'neg') act = 'ins-raw:-';
+  if (act === 'clear' && backable(topS())) { goBack(); refresh(); save(); return; }
   const t = topS(); let done = false;
   try { done = t.key(act); } catch (e) { console.error(e); done = true; }
   if (!done) globalAct(act);
   refresh(); save();
 }
 function globalAct(act) {
-  if (act.startsWith('menu:')) { const [, name, tab] = act.split(':'); push(new MenuScreen(name, tab)); return; }
+  if (act.startsWith('menu:')) { const [, name, tab] = act.split(':'); closeOverlays(); push(new MenuScreen(name, tab)); return; }
   if (isIns(act)) { go(); topS().key(act); return; }
   switch (act) {
     case 'quit': go(); break;
@@ -2951,7 +3090,7 @@ function globalAct(act) {
     case 'trace': go(new GraphScreen({ trace: true })); break;
     case 'graph': go(new GraphScreen()); break;
     case 'table': go(new TableScreen()); break;
-    case 'catalog': push(new Catalog()); break;
+    case 'catalog': closeOverlays(); push(new Catalog()); break;
     case 'tvm': go(tvmScreen()); break;
     case 'clear': pop(); break;
     case 'entry': go(); topS().key('entry'); break;
@@ -3022,6 +3161,7 @@ function refresh() {
     document.getElementById('calc').classList.toggle('hidekeys', U.hideKeys);
     $('#status').innerHTML = statusHTML();
     const t = topS(), b = $('#body'); b.innerHTML = t.html();
+    const cl = $('[data-k="clear"] .m'); if (cl) cl.textContent = backable(t) ? 'BACK' : 'CLEAR';
     rendering = false; if (t.mount) t.mount(b);
   } finally { rendering = false; }
 }
