@@ -390,7 +390,7 @@ const N = {};
   const BIG = 1e99;
   const isInf = (v) => Math.abs(v) >= BIG;
   const Phi = (z) => z === Infinity ? 1 : z === -Infinity ? 0 : 0.5 * erfc(-z / Math.SQRT2);
-  const PhiU = (z) => 1 - Phi(z) > 1e-8 ? 1 - Phi(z) : 0.5 * erfc(z / Math.SQRT2);
+  const PhiU = (z) => (z === Infinity ? 0 : z === -Infinity ? 1 : 1 - Phi(z) > 1e-8 ? 1 - Phi(z) : 0.5 * erfc(z / Math.SQRT2));
   const fixInf = (v) => v >= BIG ? Infinity : v <= -BIG ? -Infinity : v;
   N.Phi = Phi;
   N.normalpdf = (x, m = 0, s = 1) => { if (s <= 0) err('DOMAIN'); const z = (x - m) / s; return Math.exp(-z * z / 2) / (s * Math.sqrt(2 * Math.PI)); };
